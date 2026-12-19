@@ -55,5 +55,11 @@ All commands should be run inside `d:\Traffic_And_Transportation_Analysis\Bengal
 4. **Start the Flask Dashboard Server:**
    ```powershell
    python app.py
+
+   or(use below one to run)THIS LINE IS CUSTOM
+
+    .\venv\Scripts\python.exe app.py
    ```
-   Then open **http://127.0.0.1:5000** in your browser.
+   *(If port `5000` is already used by another local project, run on another port such as `5050`: `$env:PORT = "5050"; .\venv\Scripts\python.exe app.py`)*
+
+   Once the server is running locally, open `http://127.0.0.1:5000` (or `http://127.0.0.1:5050` if you set `PORT`) in your browser.
