@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bengaluru Traffic & Transportation Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-badge">BLR</div>
+        <div>
+          <h1>Bengaluru Traffic</h1>
+          <p>Mobility Analytics</p>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-section="overview">
+          <span class="nav-dot dot-indigo"></span> Traffic Overview
+        </button>
+        <button class="nav-item" data-section="locations">
+          <span class="nav-dot dot-cyan"></span> Location Analysis
+        </button>
+        <button class="nav-item" data-section="peaks">
+          <span class="nav-dot dot-amber"></span> Peak Traffic Periods
+        </button>
+        <button class="nav-item" data-section="trends">
+          <span class="nav-dot dot-emerald"></span> Daily, Weekly & Monthly
+        </button>
+        <button class="nav-item" data-section="congestion">
+          <span class="nav-dot dot-rose"></span> Congestion Analysis
+        </button>
+        <button class="nav-item" data-section="transportation">
+          <span class="nav-dot dot-violet"></span> Transportation Indicators
+        </button>
+        <button class="nav-item" data-section="map-view">
+          <span class="nav-dot dot-teal"></span> Interactive Traffic Map
+        </button>
+        <button class="nav-item" data-section="street-view">
+          <span class="nav-dot dot-sky"></span> Street-Level Imagery
+        </button>
+        <button class="nav-item" data-section="reports">
+          <span class="nav-dot dot-slate"></span> Reports & Insights
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="dataset-pill">
+          <strong>Dataset:</strong> 8,936 Daily Records<br />
+          <span>Jan 2022 – Aug 2024 • 16 Corridors</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- Top Header & Global Filters -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">&#9776;</button>
+          <div>
+            <h2 id="pageTitle">Traffic Overview Dashboard</h2>
+            <p class="subtitle" id="pageSubtitle">Comprehensive city-wide traffic volume, speed, and congestion indicators</p>
+          </div>
+        </div>
+        <div class="topbar-status" id="recordBadge">Loading records...</div>
+      </header>
+
+      <section class="filter-bar">
+        <div class="filter-group">
+          <label for="filterStartDate">From</label>
+          <input type="date" id="filterStartDate" />
+        </div>
+        <div class="filter-group">
+          <label for="filterEndDate">To</label>
+          <input type="date" id="filterEndDate" />
+        </div>
+        <div class="filter-group">
+          <label for="filterArea">Area</label>
+          <select id="filterArea"><option value="All">All Areas</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="filterRoad">Road / Intersection</label>
+          <select id="filterRoad"><option value="All">All Roads</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="filterWeather">Weather</label>
+          <select id="filterWeather"><option value="All">All Weather</option></select>
+        </div>
+        <div class="filter-group">
+          <label for="filterRoadwork">Roadwork</label>
+          <select id="filterRoadwork"><option value="All">All</option></select>
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" id="applyFiltersBtn">Apply</button>
+          <button class="btn btn-ghost" id="resetFiltersBtn">Reset</button>
+        </div>
+      </section>
+
+      <!-- Module 1: Traffic Overview -->
+      <section class="view-section active" id="section-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-indigo">
+            <span class="kpi-label">Avg Daily Volume</span>
+            <strong class="kpi-value" id="kpiAvgVolume">—</strong>
+            <span class="kpi-meta" id="kpiMaxVolume">Peak: —</span>
+          </div>
+          <div class="kpi-card kpi-cyan">
+            <span class="kpi-label">Avg Vehicle Speed</span>
+            <strong class="kpi-value" id="kpiAvgSpeed">—</strong>
+            <span class="kpi-meta">km/h across corridors</span>
+          </div>
+          <div class="kpi-card kpi-rose">
+            <span class="kpi-label">Avg Congestion Level</span>
+            <strong class="kpi-value" id="kpiAvgCongestion">—</strong>
+            <span class="kpi-meta" id="kpiAvgTTI">Travel Time Index: —</span>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <span class="kpi-label">Total Incidents</span>
+            <strong class="kpi-value" id="kpiTotalIncidents">—</strong>
+            <span class="kpi-meta" id="kpiCapacityUtil">Capacity Util: —</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Area-Wise Traffic Volume & Congestion</h3>
+              <span class="badge">Interactive Plotly</span>
+            </div>
+            <div id="chartOverviewArea" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Busiest Roads & Intersections</h3>
+              <span class="badge">Top 8 Corridors</span>
+            </div>
+            <div id="chartOverviewRoads" class="chart-box"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Key Statistical Insights</h3>
+              <span class="badge badge-emerald">Data-Driven</span>
+            </div>
+            <ul class="insights-list" id="overviewInsights"></ul>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>EDA Correlation Heatmap (Seaborn)</h3>
+              <span class="badge">Static EDA</span>
+            </div>
+            <div class="static-img-wrap">
+              <img src="{{ url_for('static', filename='charts/correlation_heatmap.png') }}" alt="Correlation Heatmap" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 2: Location-Based Traffic Analysis -->
+      <section class="view-section" id="section-locations">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Area Comparison: Speed vs. Congestion</h3>
+            </div>
+            <div id="chartLocationArea" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Intersection-Wise Average Congestion</h3>
+            </div>
+            <div id="chartLocationRoads" class="chart-box"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Intersection Performance Matrix</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="locationTable">
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th>Road / Intersection</th>
+                  <th>Records</th>
+                  <th>Avg Volume</th>
+                  <th>Avg Speed (km/h)</th>
+                  <th>Avg Congestion (%)</th>
+                  <th>Avg TTI</th>
+                  <th>Total Incidents</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 3: Peak Traffic Periods -->
+      <section class="view-section" id="section-peaks">
+        <div class="info-banner" id="peakGranularityNote"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Day-of-Week Traffic & Congestion Profile</h3>
+            </div>
+            <div id="chartPeakDow" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Weekday vs. Weekend Comparison</h3>
+            </div>
+            <div id="chartPeakDayType" class="chart-box"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Top 12 Peak Traffic Volume Days</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="peakDaysTable">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Area</th>
+                  <th>Road / Intersection</th>
+                  <th>Traffic Volume</th>
+                  <th>Speed (km/h)</th>
+                  <th>Congestion (%)</th>
+                  <th>Weather</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 4: Daily, Weekly and Monthly Trends -->
+      <section class="view-section" id="section-trends">
+        <div class="card">
+          <div class="card-header">
+            <h3>Temporal Traffic & Congestion Trends</h3>
+            <div class="segmented-control" id="trendGranularity">
+              <button class="seg-btn active" data-granularity="monthly">Monthly</button>
+              <button class="seg-btn" data-granularity="weekly">Weekly</button>
+              <button class="seg-btn" data-granularity="daily">Daily</button>
+            </div>
+          </div>
+          <div id="chartTrendsMain" class="chart-box chart-tall"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Monthly Average Speed Trajectory</h3>
+          </div>
+          <div id="chartTrendsSpeed" class="chart-box"></div>
+        </div>
+      </section>
+
+      <!-- Module 5: Congestion Analysis -->
+      <section class="view-section" id="section-congestion">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Congestion Severity Distribution</h3>
+            </div>
+            <div id="chartCongestionPie" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Incident Reports vs. Average Congestion</h3>
+            </div>
+            <div id="chartCongestionIncidents" class="chart-box"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Traffic Volume vs. Average Speed (Colored by Congestion Level)</h3>
+          </div>
+          <div id="chartCongestionScatter" class="chart-box chart-tall"></div>
+        </div>
+      </section>
+
+      <!-- Module 6: Transportation Analysis -->
+      <section class="view-section" id="section-transportation">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Public Transport, Parking & Signal Compliance by Area</h3>
+            </div>
+            <div id="chartTransportArea" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Weather Impact on Speed & Congestion</h3>
+            </div>
+            <div id="chartTransportWeather" class="chart-box"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Roadwork & Construction Activity Impact</h3>
+            </div>
+            <div id="chartTransportRoadwork" class="chart-box"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Weather & Roadwork Speed Distribution (Seaborn)</h3>
+            </div>
+            <div class="static-img-wrap">
+              <img src="{{ url_for('static', filename='charts/weather_roadwork_impact.png') }}" alt="Weather & Roadwork Impact" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 7: Interactive Bengaluru Traffic Map -->
+      <section class="view-section" id="section-map-view">
+        <div class="map-layout">
+          <div class="card map-card">
+            <div class="card-header">
+              <h3>OpenStreetMap Bengaluru Traffic Map</h3>
+              <div class="map-controls">
+                <label class="toggle-label">
+                  <input type="checkbox" id="toggleHeatmap" checked /> Congestion Heatmap
+                </label>
+              </div>
+            </div>
+            <div id="bengaluruMap" class="leaflet-container-box"></div>
+            <div class="map-legend">
+              <span><i class="legend-dot" style="background:#22c55e"></i> Low (&lt;45%)</span>
+              <span><i class="legend-dot" style="background:#eab308"></i> Moderate (45–70%)</span>
+              <span><i class="legend-dot" style="background:#f97316"></i> High (70–85%)</span>
+              <span><i class="legend-dot" style="background:#ef4444"></i> Severe (&ge;85%)</span>
+            </div>
+          </div>
+
+          <div class="card map-detail-card">
+            <div class="card-header">
+              <h3>Selected Location Statistics</h3>
+            </div>
+            <div id="mapSelectedDetails" class="selected-location-box">
+              <p class="muted">Click any marker on the Bengaluru map to inspect corridor statistics and view street-level imagery.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Module 8: Street-Level Road Imagery (Mapillary) -->
+      <section class="view-section" id="section-street-view">
+        <div class="card">
+          <div class="card-header">
+            <h3>Mapillary Street-Level Road Imagery</h3>
+            <div class="street-controls">
+              <select id="streetLocationSelect"></select>
+              <button class="btn btn-primary" id="loadStreetImageryBtn">Load Street Imagery</button>
+            </div>
+          </div>
+          <div id="streetImageryStatus" class="info-banner">Select a Bengaluru intersection to query Mapillary street-level imagery.</div>
+          <div id="streetImageryGallery" class="imagery-grid"></div>
+        </div>
+      </section>
+
+      <!-- Module 9: Reports & Downloadable Insights -->
+      <section class="view-section" id="section-reports">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Export Filtered Data & Analytical Reports</h3>
+            </div>
+            <p class="muted" style="margin-bottom: 1rem;">
+              Downloads reflect your currently active global filters (Date Range, Area, Road, Weather, Roadwork).
+            </p>
+            <div class="export-actions">
+              <a class="btn btn-primary" id="downloadCsvBtn" href="/api/report/csv">Download Filtered CSV</a>
+              <a class="btn btn-secondary" id="downloadMdBtn" href="/api/report/markdown">Download Analytical Report (.md)</a>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Preprocessing & Data Quality Summary</h3>
+            </div>
+            <div id="edaSummaryBox" class="eda-summary-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
